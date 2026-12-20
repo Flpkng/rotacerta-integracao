@@ -16,3 +16,14 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+
+#Arquivos Sensiveis
+*.pem
+*.key
+
+.vscode/
+
+#Backup
+*.dump
+*.backup
+*.sql

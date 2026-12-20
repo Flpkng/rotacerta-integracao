@@ -36,7 +36,6 @@ class NovaEntrega(BaseModel):
 
 @app.get("/")
 def inicio():
-    conexao = conectar()
     return {"message": "API RotaCerta funcionando!"}
 
 @app.get("/entregas")
@@ -168,33 +167,64 @@ def cadastrar_ocorrencia(codigo_rastreio: str, ocorrencia: NovaOcorrencia):
         cursor.close()
         conexao.close()
 
-@app.post("/entregas")
+
+@app.post("/entregas", status_code=201)
 def cadastrar_entrega(entrega: NovaEntrega):
     conexao = conectar()
     cursor = conexao.cursor(row_factory=dict_row)
 
     try:
         cursor.execute(
-            """INSERT INTO entregas (codigo_rastreio, nota_fiscal, pedido_cliente, destinatario_nome, destinatario_cidade,
-             destinatario_uf, origem_cidade, origem_uf, peso_kg, volumes, valor_mercadoria,
-              valor_frete, status, previsao_entrega, entregue_em, criado_em, atualizado_em)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (codigo_rastreio) DO NOTHING RETURNING *""",
-            (entrega.codigo_rastreio, entrega.nota_fiscal, entrega.pedido_cliente,
-             entrega.destinatario_nome, entrega.destinatario_cidade, entrega.destinatario_uf,
-             entrega.origem_cidade, entrega.origem_uf, entrega.peso_kg, entrega.volumes,
-             entrega.valor_mercadoria, entrega.valor_frete, entrega.status,
-             entrega.previsao_entrega, entrega.entregue_em, entrega.criado_em, entrega.atualizado_em)
+            """INSERT INTO entregas (
+                codigo_rastreio, nota_fiscal, pedido_cliente,
+                destinatario_nome, destinatario_cidade, destinatario_uf,
+                origem_cidade, origem_uf, peso_kg, volumes,
+                valor_mercadoria, valor_frete, status, previsao_entrega,
+                entregue_em, criado_em, atualizado_em
+            )
+            VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s
+            )
+            ON CONFLICT (codigo_rastreio) DO NOTHING
+            RETURNING *""",
+            (
+                entrega.codigo_rastreio,
+                entrega.nota_fiscal,
+                entrega.pedido_cliente,
+                entrega.destinatario_nome,
+                entrega.destinatario_cidade,
+                entrega.destinatario_uf,
+                entrega.origem_cidade,
+                entrega.origem_uf,
+                entrega.peso_kg,
+                entrega.volumes,
+                entrega.valor_mercadoria,
+                entrega.valor_frete,
+                entrega.status,
+                entrega.previsao_entrega,
+                entrega.entregue_em,
+                entrega.criado_em,
+                entrega.atualizado_em
+            )
         )
 
         nova_entrega = cursor.fetchone()
+
         if nova_entrega is None:
             raise HTTPException(
                 status_code=409,
                 detail="Essa entrega já está cadastrada."
             )
+
         conexao.commit()
         return nova_entrega
+
+    except Exception as erro:
+        conexao.rollback()
+        print(f"Erro ao cadastrar entrega: {erro}")
+        raise
+
     finally:
         cursor.close()
         conexao.close()

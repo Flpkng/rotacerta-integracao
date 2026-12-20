@@ -37,16 +37,53 @@ def sincronizar_entregas(pagina_inicial=1,):
     print(f"Total de entregas recebidas: {total_importado}")
 
 
+
 def sincronizar_incremental():
     cliente = RotaCertaClient()
+    chave = "entregas"
 
-    # Busca alterações dos últimos 30 minutos.
-    atualizado_desde = (
-        datetime.now().astimezone() - timedelta(minutes=30)
-    ).isoformat(timespec="seconds")
+    # Marca o início deste ciclo. O próximo ciclo retomará
+    # a partir deste ponto, mesmo se houver interrupção.
+    inicio_ciclo = datetime.now(timezone.utc)
+
+    conexao = conectar()
+    cursor = conexao.cursor()
+
+    try:
+        cursor.execute(
+            """
+            SELECT ultima_sincronizacao
+            FROM controle_sincronizacao
+            WHERE chave = %s
+            """,
+            (chave,)
+        )
+
+        resultado = cursor.fetchone()
+
+        if resultado:
+            atualizado_desde = (resultado["ultima_sincronizacao"] - timedelta(seconds=5))
+        else:
+            # Primeira execução: utiliza uma janela inicial de 30 minutos.
+            atualizado_desde = inicio_ciclo - timedelta(minutes=30)
+
+            cursor.execute(
+                """
+                INSERT INTO controle_sincronizacao
+                    (chave, ultima_sincronizacao)
+                VALUES (%s, %s)
+                """,
+                (chave, atualizado_desde)
+            )
+            conexao.commit()
+
+    finally:
+        cursor.close()
+        conexao.close()
 
     pagina = 1
     total_recebido = 0
+    total_erros = 0
 
     print("\nIniciando sincronização incremental...")
     print(f"Buscando alterações desde: {atualizado_desde}")
@@ -55,7 +92,9 @@ def sincronizar_incremental():
         dados = cliente.listar_entregas(
             pagina=pagina,
             por_pagina=50,
-            atualizado_desde=atualizado_desde
+            atualizado_desde=atualizado_desde.isoformat(
+                timespec="seconds"
+            )
         )
 
         entregas = dados.get("itens", [])
@@ -74,20 +113,17 @@ def sincronizar_incremental():
                     cliente=cliente
                 )
 
+                total_recebido += 1
                 time.sleep(1.2)
 
             except Exception as erro:
+                total_erros += 1
                 print(
                     f"Erro ao sincronizar a entrega "
                     f"{codigo}: {erro}"
                 )
 
-        total_recebido += len(entregas)
-
-        print(
-            f"Página {pagina}: "
-            f"{len(entregas)} entregas processadas"
-        )
+        print(f"Página {pagina}: {len(entregas)} entregas recebidas")
 
         if pagina >= dados.get("total_paginas", 1):
             break
@@ -95,47 +131,66 @@ def sincronizar_incremental():
         pagina += 1
         time.sleep(2)
 
-    print(
-        f"Sincronização incremental concluída. "
-        f"{total_recebido} entregas processadas."
-    )
-
-def testar_sincronizacao_em_lote(limite=5):
-    cliente = RotaCertaClient()
-
-    print(f"\nIniciando teste com {limite} entregas...")
-
-    dados = cliente.listar_entregas(
-        pagina=1,
-        por_pagina=limite
-    )
-
-    entregas = dados.get("itens", [])
-
-    print(f"Entregas recebidas: {len(entregas)}")
-
-    total_sucesso = 0
-    total_erros = 0
-
-    for entrega in entregas:
-        codigo = entrega.get("codigo_rastreio")
+    if total_erros == 0:
+        conexao = conectar()
+        cursor = conexao.cursor()
 
         try:
-            print(f"\nProcessando entrega: {codigo}")
+            cursor.execute(
+                """
+                UPDATE controle_sincronizacao
+                SET ultima_sincronizacao = %s
+                WHERE chave = %s
+                """,
+                (inicio_ciclo, chave)
+            )
+            conexao.commit()
 
-            salvar_entrega(entrega)
-
-            sincronizar_ocorrencias_entrega(
-                codigo,
-                cliente=cliente
+            print(
+                "Controle de sincronização atualizado com sucesso."
             )
 
-            total_sucesso += 1
-            time.sleep(1.2)
+        except Exception:
+            conexao.rollback()
+            raise
+
+        finally:
+            cursor.close()
+            conexao.close()
+
+    else:
+        print(
+            "Houve erros. O controle de sincronização "
+            "não foi avançado."
+        )
+
+    print("\n===== RESULTADO DA SINCRONIZAÇÃO =====")
+    print(f"Entregas processadas: {total_recebido}")
+    print(f"Entregas com erro: {total_erros}")
+
+
+def iniciar_sincronizacao_automatica():
+    print("Sincronização automática iniciada.")
+    intervalo = 5 * 60
+
+    while True:
+        inicio = time.monotonic()
+
+        try:
+            sincronizar_incremental()
 
         except Exception as erro:
-            total_erros += 1
-            print(f"Erro na entrega {codigo}: {erro}")
+            print(f"Erro na sincronização: {erro}")
+
+        duracao = time.monotonic() - inicio
+        espera = max(0, intervalo - duracao)
+
+        print(
+            f"Próxima sincronização em "
+            f"{espera / 60:.1f} minutos."
+        )
+
+        time.sleep(espera)
 
     print("\n===== RESULTADO DO TESTE =====")
     print(f"Entregas processadas: {total_sucesso}")
@@ -151,8 +206,8 @@ def iniciar_sincronizacao_automatica():
         except Exception as erro:
             print(f"Erro na sincronização: {erro}")
 
-        print("Próxima sincronização em 15 minutos.")
-        time.sleep(15 * 60)
+        print("Próxima sincronização em 5 minutos.")
+        time.sleep(5 * 60)
 
 def salvar_entrega(entrega):
     conexao = conectar()
@@ -204,6 +259,9 @@ def salvar_entrega(entrega):
                 previsao_entrega = EXCLUDED.previsao_entrega,
                 entregue_em = EXCLUDED.entregue_em,
                 atualizado_em = EXCLUDED.atualizado_em
+                WHERE
+                    entregas.atualizado_em IS NULL
+                    OR EXCLUDED.atualizado_em >= entregas.atualizado_em
             """,
             (
                 entrega.get("codigo_rastreio"),
