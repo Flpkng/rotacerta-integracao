@@ -151,7 +151,17 @@ class RotaCertaClient:
                 )
 
                 resposta.raise_for_status()
-                break
+
+                print("URL consultada:", resposta.url)
+                print("Status da resposta:", resposta.status_code)
+
+                resultado = resposta.json()
+
+                print("Total informado pelo portal:", resultado.get("total"))
+                print("Páginas informadas:", resultado.get("total_paginas"))
+                print("Entregas recebidas:", len(resultado.get("itens", [])))
+
+                return resultado
 
             except httpx.HTTPStatusError as erro:
                 if erro.response.status_code == 401:

@@ -62,7 +62,9 @@ def sincronizar_incremental():
         resultado = cursor.fetchone()
 
         if resultado:
-            atualizado_desde = (resultado["ultima_sincronizacao"] - timedelta(seconds=5))
+            atualizado_desde = (
+                resultado["ultima_sincronizacao"] - timedelta(minutes=5)
+                )
         else:
             # Primeira execução: utiliza uma janela inicial de 30 minutos.
             atualizado_desde = inicio_ciclo - timedelta(minutes=30)
@@ -169,15 +171,68 @@ def sincronizar_incremental():
     print(f"Entregas com erro: {total_erros}")
 
 
+def sincronizar_conferencia():
+    print("\nIniciando conferência histórica das últimas 24 horas...")
+
+    cliente = RotaCertaClient()
+    atualizado_desde = (
+        datetime.now(timezone.utc) - timedelta(hours=24)
+    )
+
+    pagina = 1
+    total = 0
+
+    while True:
+        dados = cliente.listar_entregas(
+            pagina=pagina,
+            por_pagina=50,
+            atualizado_desde=atualizado_desde.isoformat(
+                timespec="seconds"
+            )
+        )
+
+        entregas = dados.get("itens", [])
+
+        if not entregas:
+            break
+
+        for entrega in entregas:
+            salvar_entrega(entrega)
+            total += 1
+
+        print(
+            f"Conferência - página {pagina}: "
+            f"{len(entregas)} entregas."
+        )
+
+        if pagina >= dados.get("total_paginas", 1):
+            break
+
+        pagina += 1
+        time.sleep(2)
+
+    print(f"Conferência concluída. Entregas verificadas: {total}")
+
 def iniciar_sincronizacao_automatica():
     print("Sincronização automática iniciada.")
+
     intervalo = 5 * 60
+    intervalo_conferencia = 60 * 60
+
+    ultima_conferencia = time.monotonic()
 
     while True:
         inicio = time.monotonic()
 
         try:
             sincronizar_incremental()
+
+            if (
+                time.monotonic() - ultima_conferencia
+                >= intervalo_conferencia
+            ):
+                sincronizar_conferencia()
+                ultima_conferencia = time.monotonic()
 
         except Exception as erro:
             print(f"Erro na sincronização: {erro}")
@@ -191,23 +246,6 @@ def iniciar_sincronizacao_automatica():
         )
 
         time.sleep(espera)
-
-    print("\n===== RESULTADO DO TESTE =====")
-    print(f"Entregas processadas: {total_sucesso}")
-    print(f"Entregas com erro: {total_erros}")
-
-def iniciar_sincronizacao_automatica():
-    print("Sincronização automática iniciada.")
-
-    while True:
-        try:
-            sincronizar_incremental()
-
-        except Exception as erro:
-            print(f"Erro na sincronização: {erro}")
-
-        print("Próxima sincronização em 5 minutos.")
-        time.sleep(5 * 60)
 
 def salvar_entrega(entrega):
     conexao = conectar()

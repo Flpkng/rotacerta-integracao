@@ -4,8 +4,36 @@ from datetime import datetime, date
 from decimal import Decimal
 from psycopg.rows import dict_row
 from app.database import conectar
-
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+from threading import Thread
+from app.sincronizacao import iniciar_sincronizacao_automatica
 app = FastAPI()
+_thread_sincronizacao = None
+
+
+@app.on_event("startup")
+def iniciar_servicos():
+    global _thread_sincronizacao
+
+    if (
+        _thread_sincronizacao is None
+        or not _thread_sincronizacao.is_alive()
+    ):
+        _thread_sincronizacao = Thread(
+            target=iniciar_sincronizacao_automatica,
+            daemon=True,
+            name="sincronizacao-rotacerta"
+        )
+
+        _thread_sincronizacao.start()
+PASTA_FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+
+app.mount(
+    "/painel",
+    StaticFiles(directory=PASTA_FRONTEND, html=True),
+    name="painel"
+)
 
 class NovaOcorrencia(BaseModel):
     tipo: str

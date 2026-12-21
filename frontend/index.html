@@ -1,0 +1,571 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>RotaCerta | Gestão Logística</title>
+
+    <link rel="stylesheet" href="/painel/css/style.css">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="/painel/js/app.js" defer></script>
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- MENU LATERAL -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">R</div>
+            <div>
+                <h2>Rota<span>Certa</span></h2>
+                <small>LOGISTICS MANAGEMENT</small>
+            </div>
+        </div>
+
+        <div class="menu-label">MENU PRINCIPAL</div>
+
+        <nav class="navigation">
+
+            <button class="nav-item active" data-page="dashboard">
+                <span>▦</span>
+                Visão geral
+            </button>
+
+            <button class="nav-item" data-page="entregas">
+                <span>▤</span>
+                Entregas
+            </button>
+
+            <button class="nav-item" data-page="rastreamento">
+                <span>⌕</span>
+                Rastreamento
+            </button>
+
+            <button class="nav-item" data-page="ocorrencias">
+                <span>◷</span>
+                Ocorrências
+            </button>
+
+        </nav>
+
+        <div class="menu-label">SISTEMA</div>
+
+        <nav class="navigation">
+
+            <button class="nav-item" data-page="sincronizacao">
+                <span>⟳</span>
+                Sincronização
+            </button>
+
+            <button class="nav-item" data-page="configuracoes">
+                <span>⚙</span>
+                Configurações
+            </button>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="connection-indicator">
+                <span class="online-dot"></span>
+                <div>
+                    <strong>Conexão local</strong>
+                    <small>API RotaCerta</small>
+                </div>
+            </div>
+
+            <div class="version">
+                ROTACERTA SYSTEM · V1.0
+            </div>
+        </div>
+
+    </aside>
+
+
+    <!-- CONTEÚDO PRINCIPAL -->
+    <main class="main-content">
+
+        <!-- CABEÇALHO -->
+        <header class="topbar">
+
+            <div class="breadcrumb">
+                <span>Workspace</span>
+                <span>/</span>
+                <strong id="page-title">Visão geral</strong>
+            </div>
+
+            <div class="topbar-actions">
+
+                <div class="system-status">
+                    <span class="online-dot"></span>
+                    Sistema conectado
+                </div>
+
+                <button class="icon-button" id="refresh-button" title="Atualizar dados">
+                    ⟳
+                </button>
+
+                <div class="user-profile">
+                    <div class="user-avatar">RC</div>
+                    <div>
+                        <strong>Administrador</strong>
+                        <small>Gestão logística</small>
+                    </div>
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- PÁGINA: DASHBOARD -->
+        <section class="page active" id="dashboard">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">CENTRAL DE OPERAÇÕES</span>
+                    <h1>Visão geral</h1>
+                    <p>Acompanhe o desempenho e a movimentação das entregas.</p>
+                </div>
+
+                <button class="primary-button" id="dashboard-refresh">
+                    ⟳ Atualizar painel
+                </button>
+            </div>
+
+
+            <!-- INDICADORES -->
+            <div class="stats-grid">
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Total de entregas</span>
+                        <div class="stat-icon blue">▤</div>
+                    </div>
+
+                    <h2 id="total-entregas">--</h2>
+                    <small>Entregas cadastradas no sistema</small>
+                </article>
+
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Entregas concluídas</span>
+                        <div class="stat-icon green">✓</div>
+                    </div>
+
+                    <h2 id="total-entregues">--</h2>
+                    <small>Com status de entrega concluída</small>
+                </article>
+
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Em andamento</span>
+                        <div class="stat-icon purple">↗</div>
+                    </div>
+
+                    <h2 id="total-andamento">--</h2>
+                    <small>Entregas em movimentação</small>
+                </article>
+
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Com ocorrência</span>
+                        <div class="stat-icon orange">!</div>
+                    </div>
+
+                    <h2 id="total-ocorrencias">--</h2>
+                    <small>Entregas com status de ocorrência</small>
+                </article>
+
+            </div>
+
+
+            <!-- GRÁFICOS -->
+            <div class="charts-grid">
+
+                <article class="panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Distribuição das entregas</h3>
+                            <p>Distribuição por status</p>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="status-chart"></canvas>
+                    </div>
+                </article>
+
+
+                <article class="panel chart-panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Resumo operacional</h3>
+                            <p>Indicadores das entregas carregadas</p>
+                        </div>
+                    </div>
+
+                    <div class="summary-list" id="status-summary">
+                        <p class="empty-message">Aguardando dados da API...</p>
+                    </div>
+                </article>
+
+            </div>
+
+
+            <!-- ENTREGAS RECENTES -->
+            <article class="panel deliveries-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <h3>Entregas recentes</h3>
+                        <p>Acompanhe as últimas movimentações cadastradas.</p>
+                    </div>
+
+                    <button class="secondary-button" data-page="entregas">
+                        Ver todas as entregas →
+                    </button>
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>CÓDIGO</th>
+                                <th>DESTINATÁRIO</th>
+                                <th>DESTINO</th>
+                                <th>STATUS</th>
+                                <th>PREVISÃO</th>
+                                <th>AÇÃO</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="dashboard-table">
+                            <tr>
+                                <td colspan="6" class="empty-message">
+                                    Carregando entregas...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- PÁGINA: ENTREGAS -->
+        <section class="page" id="entregas">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">GESTÃO LOGÍSTICA</span>
+                    <h1>Entregas</h1>
+                    <p>Consulte e acompanhe as entregas cadastradas.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+
+                <div class="filters">
+
+                    <input
+                        type="text"
+                        id="delivery-search"
+                        placeholder="Pesquisar código ou destinatário..."
+                    >
+
+                    <select id="status-filter">
+                        <option value="">Todos os status</option>
+                    </select>
+
+                    <button class="secondary-button" id="clear-filters">
+                        Limpar filtros
+                    </button>
+
+                </div>
+
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>CÓDIGO</th>
+                                <th>DESTINATÁRIO</th>
+                                <th>DESTINO</th>
+                                <th>STATUS</th>
+                                <th>PREVISÃO</th>
+                                <th>AÇÃO</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="deliveries-table">
+                            <tr>
+                                <td colspan="6" class="empty-message">
+                                    Carregando entregas...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                
+                <div class="pagination">
+                    <span id="pagination-info">Página 1</span>
+
+                    <div class="pagination-controls">
+                        <button class="secondary-button" id="previous-page">
+                            ← Anterior
+                        </button>
+
+                        <div class="page-jump">
+                            <label for="page-number">Ir para:</label>
+                            <input
+                                type="number"
+                                id="page-number"
+                                min="1"
+                                placeholder="Nº"
+                            >
+                            <button class="primary-button" id="go-to-page">
+                                Ir
+                            </button>
+                        </div>
+
+                        <button class="secondary-button" id="next-page">
+                            Próxima →
+                        </button>
+                    </div>
+                </div>
+
+
+
+            </article>
+
+        </section>
+
+
+        <!-- PÁGINA: RASTREAMENTO -->
+        <section class="page" id="rastreamento">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">CONSULTA LOGÍSTICA</span>
+                    <h1>Rastreamento</h1>
+                    <p>Localize uma entrega através do código de rastreio.</p>
+                </div>
+            </div>
+
+            <article class="panel tracking-panel">
+
+                <h3>Consultar entrega</h3>
+
+                <p>Informe o código de rastreio para localizar a entrega.</p>
+
+                <div class="tracking-search">
+                    <input
+                        type="text"
+                        id="tracking-code"
+                        placeholder="Digite o código de rastreio..."
+                    >
+
+                    <button class="primary-button" id="tracking-button">
+                        Consultar entrega
+                    </button>
+                </div>
+
+                <div id="tracking-result"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- PÁGINA: OCORRÊNCIAS -->
+        <section class="page" id="ocorrencias">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">MONITORAMENTO</span>
+                    <h1>Ocorrências</h1>
+                    <p>Consulte o histórico de movimentações de uma entrega.</p>
+                </div>
+            </div>
+
+            <article class="panel">
+
+                <h3>Consultar histórico</h3>
+
+                <div class="tracking-search">
+                    <input
+                        type="text"
+                        id="occurrence-code"
+                        placeholder="Código de rastreio..."
+                    >
+
+                    <button class="primary-button" id="occurrence-button">
+                        Consultar ocorrências
+                    </button>
+                </div>
+
+                <div id="occurrence-result"></div>
+
+            </article>
+
+        </section>
+
+
+        <!-- PÁGINA: SINCRONIZAÇÃO -->
+        <section class="page" id="sincronizacao">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">INTEGRAÇÃO</span>
+                    <h1>Sincronização</h1>
+                    <p>Acompanhe a atualização dos dados do sistema.</p>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Estado da API</span>
+                        <div class="stat-icon green">●</div>
+                    </div>
+
+                    <h2 id="api-status">Verificando</h2>
+                    <small>Conexão com o backend</small>
+                </article>
+
+                <article class="stat-card">
+                    <div class="stat-top">
+                        <span>Registros disponíveis</span>
+                        <div class="stat-icon blue">▤</div>
+                    </div>
+
+                    <h2 id="sync-total">--</h2>
+                    <small>Total informado pela API</small>
+                </article>
+
+            </div>
+
+            <article class="panel sync-panel">
+
+                <h3>Monitoramento da integração</h3>
+
+                <p>
+                    Esta área apresenta informações sobre a consulta à API.
+                    A atualização dos dados exibidos não inicia uma nova
+                    sincronização com o portal.
+                </p>
+
+                <div class="sync-information">
+                    <div>
+                        <span>Última consulta do painel</span>
+                        <strong id="last-panel-update">Aguardando</strong>
+                    </div>
+
+                    <div>
+                        <span>Resultado da última consulta</span>
+                        <strong id="sync-result">Aguardando</strong>
+                    </div>
+                </div>
+
+                <button class="primary-button" id="sync-refresh">
+                    ⟳ Consultar API novamente
+                </button>
+
+            </article>
+
+        </section>
+
+
+        <!-- PÁGINA: CONFIGURAÇÕES -->
+        <section class="page" id="configuracoes">
+
+            <div class="page-heading">
+                <div>
+                    <span class="eyebrow">PREFERÊNCIAS</span>
+                    <h1>Configurações</h1>
+                    <p>Informações gerais do painel RotaCerta.</p>
+                </div>
+            </div>
+
+            <article class="panel settings-panel">
+
+                <h3>Informações do sistema</h3>
+
+                <div class="settings-row">
+                    <span>Aplicação</span>
+                    <strong>RotaCerta</strong>
+                </div>
+
+                <div class="settings-row">
+                    <span>Interface</span>
+                    <strong>Premium Dark</strong>
+                </div>
+
+                <div class="settings-row">
+                    <span>Backend</span>
+                    <strong>FastAPI</strong>
+                </div>
+
+                <div class="settings-row">
+                    <span>Banco de dados</span>
+                    <strong>PostgreSQL</strong>
+                </div>
+
+                <div class="settings-row">
+                    <span>Integração</span>
+                    <strong>Portal RotaCerta</strong>
+                </div>
+
+            </article>
+
+        </section>
+
+
+        <!-- RODAPÉ -->
+        <footer class="main-footer">
+            <span>RotaCerta Logistics Management</span>
+            <span id="footer-date"></span>
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- MODAL DE DETALHES -->
+<div class="modal-overlay" id="delivery-modal">
+
+    <div class="modal">
+
+        <div class="modal-heading">
+            <div>
+                <span class="eyebrow">INFORMAÇÕES DA ENTREGA</span>
+                <h2>Detalhes do rastreamento</h2>
+            </div>
+
+            <button class="close-modal" id="close-modal">×</button>
+        </div>
+
+        <div id="delivery-details">
+            <p class="empty-message">Carregando informações...</p>
+        </div>
+
+    </div>
+
+</div>
+
+
+</body>
+</html>
